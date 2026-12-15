@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>诗境 · 离线诗词阅读</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- 书架 / 检索 -->
+<section id="library" class="view">
+  <div class="lib-wrap">
+    <header class="lib-head">
+      <div class="brand">诗<span>境</span><small>离线阅读</small></div>
+      <div class="search-box">
+        <span class="search-icon">⌕</span>
+        <input id="searchInput" type="text" autocomplete="off" placeholder="搜索标题 / 作者 / 诗句">
+        <button id="searchClear" class="clear-btn" title="清空" hidden>×</button>
+      </div>
+      <nav class="tabs" id="tabs">
+        <button class="tab active" data-tab="all">全部</button>
+        <button class="tab" data-tab="tang">唐诗</button>
+        <button class="tab" data-tab="song">宋词</button>
+        <button class="tab" data-tab="modern">近现代</button>
+        <button class="tab" data-tab="other">其他</button>
+        <button class="tab" data-tab="fav">收藏</button>
+        <button class="tab" data-tab="review">复习</button>
+      </nav>
+    </header>
+    <main id="poemList" class="poem-list"></main>
+    <footer class="lib-foot" id="libFoot"></footer>
+  </div>
+</section>
+
+<!-- 沉浸阅读 -->
+<section id="reader" class="view hidden">
+  <div id="tapLayer" class="tap-layer"></div>
+
+  <div id="chrome" class="chrome hidden">
+    <button id="backBtn" class="chrome-btn back" title="返回书架">‹</button>
+    <span id="chromeTitle" class="chrome-title"></span>
+    <span class="chrome-actions">
+      <button id="reviewBtn" class="chrome-btn tiny" title="加入复习">复</button>
+      <button id="favBtn" class="chrome-btn tiny" title="收藏">☆</button>
+    </span>
+  </div>
+
+  <div id="readerStage" class="reader-stage">
+    <article id="poemSheet" class="poem-sheet">
+      <h1 id="poemTitle" class="poem-title"></h1>
+      <div id="poemAuthor" class="poem-author"></div>
+      <div id="poemBody" class="poem-body"></div>
+      <div id="panel" class="panel hidden"></div>
+    </article>
+  </div>
+
+  <div id="sealBar" class="seal-bar hidden">
+    <button class="seal" data-panel="text"><span>正文</span></button>
+    <button class="seal" data-panel="notes"><span>注释</span></button>
+    <button class="seal" data-panel="trans"><span>译文</span></button>
+    <button class="seal" data-panel="appr"><span>赏析</span></button>
+    <button class="seal disabled" data-panel="audio"><span>音频</span></button>
+  </div>
+</section>
+
+<!-- 单字释义浮层 -->
+<div id="charPop" class="char-pop hidden">
+  <div class="cp-char" id="cpChar"></div>
+  <div class="cp-info">
+    <div class="cp-pinyin" id="cpPinyin"></div>
+    <div class="cp-meaning" id="cpMeaning"></div>
+    <div class="cp-alt hidden" id="cpAlt"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="data-poems.js"></script>
+<script src="data-chars.js"></script>
+<script src="app.js"></script>
+<!-- data-poems-all-N.js 由 app.js 在启动后渐进加载，避免手机首屏卡顿 -->
+</body>
+</html>

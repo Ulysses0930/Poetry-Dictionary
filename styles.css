@@ -1,0 +1,137 @@
+/* ============ 基础 ============ */
+:root{
+  --paper:#f6f1e6;          /* 暖白米色底 */
+  --paper-deep:#efe8d8;
+  --ink:#2f2a24;            /* 墨色 */
+  --ink-soft:#6c6355;
+  --ink-faint:#9c9283;
+  --seal:#a4372e;           /* 朱砂印章红 */
+  --seal-soft:#c2705f;
+  --line:#ddd3bd;
+  --shadow:0 10px 40px rgba(63,48,30,.10);
+  --serif:"Kaiti SC","STKaiti","KaiTi","楷体","Songti SC","STSong","SimSun","宋体",serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{
+  font-family:var(--serif);
+  color:var(--ink);
+  background:var(--paper);
+  background-image:
+    radial-gradient(circle at 18% 12%,rgba(255,255,255,.55),transparent 42%),
+    radial-gradient(circle at 82% 78%,rgba(214,199,170,.18),transparent 55%);
+  overflow:hidden;
+}
+button{font-family:inherit;color:inherit;cursor:pointer}
+.hidden{display:none !important}
+.view{position:fixed;inset:0;overflow:auto}
+
+/* ============ 书架 ============ */
+.lib-wrap{max-width:760px;margin:0 auto;padding:0 26px 60px;min-height:100%}
+.lib-head{padding:64px 0 0}
+.brand{font-size:30px;letter-spacing:.22em;color:var(--ink)}
+.brand span{color:var(--seal)}
+.brand small{display:block;font-size:11px;letter-spacing:.4em;color:var(--ink-faint);margin-top:6px;font-family:system-ui,sans-serif}
+.search-box{position:relative;margin:34px 0 20px;display:flex;align-items:center;border-bottom:1px solid var(--line);padding:10px 2px}
+.search-box:focus-within{border-color:var(--seal-soft)}
+.search-icon{font-size:20px;color:var(--ink-faint);margin-right:10px;line-height:1}
+.search-box input{flex:1;border:0;outline:0;background:transparent;font-family:var(--serif);font-size:17px;color:var(--ink);letter-spacing:.05em}
+.search-box input::placeholder{color:var(--ink-faint)}
+.clear-btn{border:0;background:transparent;font-size:20px;color:var(--ink-faint);padding:0 4px}
+.tabs{display:flex;flex-wrap:wrap;gap:22px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.tab{border:0;background:transparent;padding:10px 0 12px;font-size:15px;letter-spacing:.12em;color:var(--ink-faint);position:relative}
+.tab.active{color:var(--seal)}
+.tab.active::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--seal)}
+.poem-list{padding-top:8px}
+.poem-row{display:flex;align-items:baseline;gap:14px;padding:16px 4px;border-bottom:1px solid rgba(221,211,189,.6);cursor:pointer;transition:background .2s,transform .2s}
+.poem-row:hover{background:rgba(255,255,255,.45);transform:translateX(3px)}
+.poem-row .title{font-size:19px;letter-spacing:.06em;flex:0 0 auto;max-width:52%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.poem-row .author{font-size:13px;color:var(--ink-faint);letter-spacing:.1em;flex:0 0 auto}
+.poem-row .excerpt{font-size:13px;color:var(--ink-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;text-align:right}
+.poem-row mark{background:rgba(164,55,46,.14);color:var(--seal);border-radius:2px;padding:0 1px}
+.badge-ai{font-family:system-ui,sans-serif;font-size:10px;color:var(--seal-soft);border:1px solid rgba(164,55,46,.35);border-radius:2px;padding:1px 4px;margin-left:6px;vertical-align:middle}
+.badge-rev{font-family:system-ui,sans-serif;font-size:10px;color:#6a7a56;border:1px solid rgba(106,122,86,.4);border-radius:2px;padding:1px 4px;margin-left:5px;vertical-align:middle}
+.review-meta{font-family:system-ui,sans-serif;font-size:11px;color:var(--ink-faint);margin-left:auto;flex:0 0 auto}
+.review-meta.due{color:var(--seal)}
+.review-done{font-family:system-ui,sans-serif;font-size:11px;letter-spacing:.04em;color:var(--seal);border:1px solid rgba(164,55,46,.4);background:transparent;border-radius:2px;padding:2px 7px;cursor:pointer;flex:0 0 auto}
+.review-done:hover{background:rgba(164,55,46,.08)}
+.empty{padding:70px 10px;text-align:center;color:var(--ink-faint);font-size:15px;letter-spacing:.1em;line-height:2}
+.lib-foot{text-align:center;color:var(--ink-faint);font-size:12px;letter-spacing:.1em;padding:40px 0 10px;font-family:system-ui,sans-serif}
+
+/* ============ 沉浸阅读 ============ */
+#reader{background:transparent}
+.tap-layer{position:absolute;inset:0;z-index:1}
+.reader-stage{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;overflow-y:auto;overscroll-behavior:contain;padding:12vh 28px 20vh;pointer-events:auto;transition:padding .55s cubic-bezier(.22,.61,.36,1)}
+.reader-stage::-webkit-scrollbar{width:0}
+.reader-stage.with-panel{padding-top:9vh}
+.poem-sheet{width:100%;max-width:600px;text-align:center;pointer-events:none;margin-top:auto;margin-bottom:auto;transition:transform .55s cubic-bezier(.22,.61,.36,1)}
+.reader-stage.with-panel .poem-sheet{margin-top:0}
+.poem-title{margin:0 0 10px;font-size:31px;font-weight:400;letter-spacing:.20em;text-indent:.20em}
+.poem-author{margin:0 0 46px;font-size:14px;color:var(--ink-soft);letter-spacing:.35em;text-indent:.35em}
+.poem-body{font-size:21px;line-height:2.15;letter-spacing:.14em}
+.poem-body .stanza{margin-bottom:1.6em}
+.poem-body .stanza:last-child{margin-bottom:0}
+.poem-body .line{margin:0}
+.ch{display:inline-block;position:relative;cursor:pointer;pointer-events:auto;transition:color .2s}
+.ch:hover{color:var(--seal)}
+.ch.active{color:var(--seal);background:rgba(164,55,46,.08);border-radius:3px}
+.punct{display:inline-block;color:var(--ink-soft)}
+
+/* 原地展开面板 */
+.panel{max-width:560px;margin:52px auto 0;text-align:left;border-top:1px solid var(--line);padding-top:26px;pointer-events:auto;animation:panelIn .4s ease both}
+@keyframes panelIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.panel .panel-label{font-size:12px;letter-spacing:.35em;color:var(--seal);margin-bottom:18px;font-family:system-ui,sans-serif;display:flex;align-items:center;gap:10px}
+.panel .panel-label::after{content:"";flex:1;height:1px;background:var(--line)}
+.panel .ai-tag{font-family:system-ui,sans-serif;font-size:10px;letter-spacing:.06em;color:var(--seal-soft);border:1px solid rgba(164,55,46,.3);border-radius:2px;padding:2px 5px;margin-left:2px}
+.panel p{margin:0 0 14px;font-size:15.5px;line-height:2;color:#4d463c;letter-spacing:.04em}
+.panel .note-row{display:flex;gap:18px;margin:0 0 11px;font-size:15px;line-height:1.9}
+.panel .note-term{flex:0 0 4.6em;color:var(--seal);letter-spacing:.04em}
+.panel .note-text{flex:1;color:#4d463c}
+.panel .empty-note{color:var(--ink-faint);font-size:14px;line-height:2}
+
+/* 顶部浮现控件 */
+.chrome{position:absolute;top:0;left:0;right:0;z-index:4;display:flex;align-items:center;justify-content:space-between;padding:26px 34px 34px;background:linear-gradient(to bottom,rgba(246,241,230,.97) 0%,rgba(246,241,230,.88) 55%,rgba(246,241,230,0) 100%);animation:fadeDown .4s ease both}
+@keyframes fadeDown{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+.chrome-btn{border:0;background:transparent;font-size:30px;line-height:1;color:var(--ink-soft);padding:2px 8px;border-radius:50%;transition:color .2s,background .2s}
+.chrome-btn:hover{color:var(--seal);background:rgba(164,55,46,.06)}
+.chrome-btn.back{font-size:36px}
+.chrome-btn.tiny{font-size:14px;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);color:var(--ink-soft)}
+.chrome-btn.tiny.on{color:var(--seal);border-color:var(--seal);background:rgba(164,55,46,.07)}
+.chrome-actions{display:flex;gap:8px}
+.chrome-title{font-size:13px;letter-spacing:.2em;color:var(--ink-faint);position:absolute;left:50%;transform:translateX(-50%)}
+
+/* 印章按钮 */
+.seal-bar{position:absolute;bottom:7vh;left:0;right:0;z-index:5;display:flex;justify-content:center;gap:20px;animation:sealUp .45s cubic-bezier(.22,.61,.36,1) both}
+@keyframes sealUp{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+.seal{width:58px;height:58px;border-radius:50%;border:1.5px solid var(--seal);background:rgba(255,253,247,.72);color:var(--seal);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(120,60,40,.10);transition:transform .2s,background .25s,color .25s;padding:0}
+.seal span{font-size:14px;letter-spacing:.06em;line-height:1.15;text-align:center}
+.seal:hover{transform:translateY(-4px)}
+.seal.active{background:var(--seal);color:#fbf6ea;box-shadow:0 6px 18px rgba(164,55,46,.28)}
+.seal.disabled{opacity:.42;cursor:default}
+.seal.disabled:hover{transform:none}
+
+/* 单字浮层 */
+.char-pop{position:fixed;z-index:20;min-width:210px;max-width:300px;background:#fffdf7;border:1px solid var(--line);border-radius:4px;box-shadow:var(--shadow);padding:16px 18px;display:flex;gap:16px;animation:popIn .18s ease both}
+@keyframes popIn{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}
+.cp-char{font-size:40px;line-height:1;color:var(--seal);flex:0 0 auto}
+.cp-info{min-width:0}
+.cp-pinyin{font-family:system-ui,sans-serif;font-size:15px;color:var(--seal);letter-spacing:.05em;margin-bottom:6px}
+.cp-meaning{font-size:13.5px;line-height:1.8;color:var(--ink-soft)}
+.cp-alt{font-family:system-ui,sans-serif;font-size:11px;color:var(--ink-faint);margin-top:5px}
+
+.toast{position:fixed;left:50%;bottom:15vh;transform:translateX(-50%);z-index:30;background:rgba(47,42,36,.9);color:#f6f1e6;padding:9px 18px;border-radius:3px;font-size:13px;letter-spacing:.08em;animation:popIn .2s ease both}
+
+@media (max-width:600px){
+  .lib-wrap{padding:0 18px 50px}
+  .lib-head{padding-top:44px}
+  .poem-row{flex-wrap:wrap;gap:6px 12px}
+  .poem-row .title{font-size:17px;max-width:none}
+  .poem-row .excerpt{flex-basis:100%;text-align:left;padding-left:0}
+  .reader-stage{padding:14vh 20px 20vh}
+  .poem-title{font-size:26px}
+  .poem-body{font-size:19px;line-height:2.1}
+  .seal{width:50px;height:50px}
+  .seal span{font-size:13px}
+  .seal-bar{gap:12px}
+  .chrome{padding:20px}
+}
