@@ -5,31 +5,85 @@
   /* ---------- 数据合并（原 37 首详注版优先） ---------- */
   var POEMS = [];
   var seen = {};
+  // 去重键：id，以及 title|author|dynasty（专题分片按用户要求用此三元组）
+  function keyTAD(p) { return p.title + '|' + p.author + '|' + p.dynasty; }
   (window.POEMS || []).forEach(function (p) {
     if (seen['id:' + p.id]) return;
     seen['id:' + p.id] = true;
-    seen['ta:' + p.title + '|' + p.author] = true; // 只用于保护原有条目
+    seen['ta:' + p.title + '|' + p.author] = true;
+    seen['tad:' + keyTAD(p)] = true;
     var copy = {};
     for (var k in p) copy[k] = p[k];
-    copy.star = 9999; // 原有详注版始终置顶
+    copy.star = 9999;
     POEMS.push(copy);
   });
+
+  // 吸收专题分片（陆游、近现代旧体、毛泽东补编、苏轼诗）。静态引入，此时已在 window 上。
+  // 若现有条目仅为「佚名」占位，则用带正确作者的专题版本替换之。
+  var SPECIAL = (window.POEMS_LUYOU || [])
+    .concat(window.POEMS_MODERN_CLASSICAL || [])
+    .concat(window.POEMS_MAO_EXTRA || [])
+    .concat(window.POEMS_SUSHI_SHI || []);
+  SPECIAL.forEach(function (p) {
+    var kTad = 'tad:' + keyTAD(p);
+    if (seen[kTad]) return;
+    // 同题、作者为「佚名」的占位条目：移除后用本条替换（兼容近代/现代/近现代等朝代字样）
+    var replaced = false;
+    for (var j = 0; j < POEMS.length; j++) {
+      var old = POEMS[j];
+      if (old.title === p.title && p.category === 'modern' &&
+          (old.author === '佚名' || !old.author)) {
+        delete seen['id:' + old.id];
+        delete seen['ta:' + old.title + '|' + old.author];
+        delete seen['tad:' + keyTAD(old)];
+        POEMS.splice(j, 1);
+        replaced = true;
+        break;
+      }
+    }
+    seen['id:' + p.id] = true;
+    seen['ta:' + p.title + '|' + p.author] = true;
+    seen[kTad] = true;
+    POEMS.push(p);
+  });
+
+  // 若待加入条目对应的「佚名」占位已在集合中，移除占位（用正确作者版本替换）
+  function dropAnonymousPlaceholder(p) {
+    if (p.category !== 'modern') return;
+    for (var j = 0; j < POEMS.length; j++) {
+      var old = POEMS[j];
+      if (old.title === p.title && (old.author === '佚名' || !old.author)) {
+        delete seen['id:' + old.id];
+        delete seen['ta:' + old.title + '|' + old.author];
+        delete seen['tad:' + keyTAD(old)];
+        POEMS.splice(j, 1);
+        return;
+      }
+    }
+  }
+
   var loadedFromAll = 0;
   function absorbNew() {
     var all = window.POEMS_ALL || [];
-    var added = 0;
     for (var i = loadedFromAll; i < all.length; i++) {
       var p = all[i];
       loadedFromAll = i + 1;
       if (seen['id:' + p.id]) continue;
-      // 仅当与原有详注条目同名同作者时跳过；新条目之间只按 id 去重
       if (seen['ta:' + p.title + '|' + p.author]) continue;
+      if (seen['tad:' + keyTAD(p)]) continue;
+      // 专题分片已提供带正确作者的现代篇目，跳过「佚名」占位
+      if (p.category === 'modern' && (p.author === '佚名' || !p.author) && seen['tad:' + p.title + '|special']) continue;
+      dropAnonymousPlaceholder(p);
       seen['id:' + p.id] = true;
+      seen['ta:' + p.title + '|' + p.author] = true;
+      seen['tad:' + keyTAD(p)] = true;
       POEMS.push(p);
-      added++;
     }
-    return added;
   }
+  // 标记专题分片提供的现代篇目标题，供 absorbNew 跳过旧「佚名」占位
+  SPECIAL.forEach(function (p) {
+    if (p.category === 'modern') seen['tad:' + p.title + '|special'] = true;
+  });
   absorbNew();
 
   var DICT = window.CHAR_DICT || {};
@@ -38,25 +92,33 @@
   var REVIEW_STEPS = [1, 3, 7, 15, 30, 60];
   var DAY = 24 * 60 * 60 * 1000;
   var PAGE = 200;
-  var CHUNKS = [1, 2, 3, 4, 5].map(function (n) { return 'data-poems-all-' + n + '.js'; });
+  var CHUNKS = [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return 'data-poems-all-' + n + '.js'; });
+  var MODULES = ['text', 'notes', 'trans', 'appr'];
 
   var $ = function (id) { return document.getElementById(id); };
   var els = {
     library: $('library'), reader: $('reader'), list: $('poemList'), foot: $('libFoot'),
     search: $('searchInput'), clear: $('searchClear'), tabs: $('tabs'),
-    tapLayer: $('tapLayer'), stage: $('readerStage'), sheet: $('poemSheet'),
-    title: $('poemTitle'), author: $('poemAuthor'), body: $('poemBody'), panel: $('panel'),
+    tapLayer: $('tapLayer'), stage: $('readerStage'), flip: $('flipLayer'), sheet: $('poemSheet'),
+    title: $('poemTitle'), author: $('poemAuthor'), body: $('poemBody'),
+    notes: $('moduleNotes'), trans: $('moduleTrans'), appr: $('moduleAppr'),
     chrome: $('chrome'), chromeTitle: $('chromeTitle'), back: $('backBtn'),
     fav: $('favBtn'), review: $('reviewBtn'), sealBar: $('sealBar'),
+    prev: $('prevBtn'), next: $('nextBtn'),
     charPop: $('charPop'), cpChar: $('cpChar'), cpPinyin: $('cpPinyin'),
     cpMeaning: $('cpMeaning'), cpAlt: $('cpAlt'), toast: $('toast')
   };
+  function moduleEl(kind) {
+    return kind === 'text' ? els.body.parentNode.parentNode : els[kind];
+  }
 
   var state = {
     view: 'library', tab: 'all', query: '', poem: null,
     panel: 'text', chrome: false, charTarget: null,
     limit: PAGE, list: [], chunksLoaded: 0, chunksTotal: CHUNKS.length,
-    readerList: [], readerIndex: -1, suppressClick: false
+    readerList: [], readerIndex: -1, suppressClick: false,
+    scrollMemo: {}, flipping: false, canGoBack: false, pendingDeepLink: null,
+    librarySnapshot: null
   };
 
   /* ---------- 本地存储 ---------- */
@@ -101,23 +163,36 @@
     clearTimeout(showToast._t);
     showToast._t = setTimeout(function () { els.toast.classList.add('hidden'); }, ms || 1800);
   }
+  function findPoem(id) {
+    for (var i = 0; i < POEMS.length; i++) if (POEMS[i].id === id) return POEMS[i];
+    return null;
+  }
 
-  /* ---------- 渐进加载聚合分片 ---------- */
+  /* ---------- 渐进加载 ---------- */
+  function tryDeepLink() {
+    if (!state.pendingDeepLink) return;
+    var p = findPoem(decodeURIComponent(state.pendingDeepLink));
+    if (p) {
+      state.pendingDeepLink = null;
+      state.readerList = [p]; state.readerIndex = 0;
+      openPoem(p.id, { fromHistory: true });
+    }
+  }
   function loadNextChunk() {
     if (state.chunksLoaded >= CHUNKS.length) return;
-    var file = CHUNKS[state.chunksLoaded];
     var s = document.createElement('script');
-    s.src = file;
+    s.src = CHUNKS[state.chunksLoaded];
     s.onload = function () {
       state.chunksLoaded++;
       absorbNew();
       if (state.view === 'library') renderList(true);
-      var delay = state.chunksLoaded === 1 ? 60 : 260;
-      setTimeout(loadNextChunk, delay);
+      tryDeepLink();
+      setTimeout(loadNextChunk, state.chunksLoaded === 1 ? 60 : 260);
     };
     s.onerror = function () {
       state.chunksLoaded++;
       if (state.view === 'library') renderList(true);
+      tryDeepLink();
       setTimeout(loadNextChunk, 300);
     };
     document.body.appendChild(s);
@@ -137,7 +212,6 @@
       }
       return !q || poemText(p).toLowerCase().indexOf(q.toLowerCase()) !== -1;
     });
-    // 名篇优先：按 star 降序，原 37 首详注版始终置顶（用户自定义的收藏/复习/搜索保持收藏顺序）
     if (tab === 'fav' || tab === 'review' || q) return list;
     list.sort(function (a, b) { return (b.star || 0) - (a.star || 0); });
     return list;
@@ -179,9 +253,8 @@
     var q = state.query.trim();
     var slice = state.list.slice(from, to);
     if (!slice.length) return;
-    var html = slice.map(function (p) { return rowHTML(p, q); }).join('');
     var div = document.createElement('div');
-    div.innerHTML = html;
+    div.innerHTML = slice.map(function (p) { return rowHTML(p, q); }).join('');
     while (div.firstChild) els.list.appendChild(div.firstChild);
   }
   function maybeMore() {
@@ -197,28 +270,136 @@
   }
   els.library.addEventListener('scroll', maybeMore, { passive: true });
 
-  /* ---------- 阅读器 ---------- */
-  function renderPoemContent(p) {
+  /* ---------- 阅读器：四个模块独立分页 ---------- */
+  function innerOf(kind) {
+    var el = moduleEl(kind);
+    return el ? el.querySelector('.module-inner') : null;
+  }
+  function saveScroll(kind, poemId) {
+    var el = moduleEl(kind);
+    if (!el) return;
+    var key = (poemId || (state.poem && state.poem.id) || '') + '|' + kind;
+    state.scrollMemo[key] = el.scrollTop;
+  }
+  function restoreScroll(kind) {
+    var el = moduleEl(kind);
+    if (!el) return;
+    var key = (state.poem && state.poem.id || '') + '|' + kind;
+    el.scrollTop = state.scrollMemo[key] || 0;
+  }
+  function panelLabel(kind, p) {
+    var label = { notes: '注释', trans: '译文', appr: '赏析' }[kind];
+    var tag = p.ai ? '<span class="ai-tag">AI 辅助</span>' : '';
+    return '<div class="panel-label">' + label + tag + '</div>';
+  }
+  // 仅对真正超出容器宽度的句子降级：先确定字号后的实际宽度，再给该句加 overflow
+  function adjustLongLines() {
+    var lines = els.body.querySelectorAll('.line');
+    Array.prototype.forEach.call(lines, function (ln) {
+      ln.classList.remove('overflow');
+      if (ln.scrollWidth > ln.clientWidth + 1) ln.classList.add('overflow');
+    });
+  }
+  function fillModules(p) {
     els.title.textContent = p.title;
     els.author.textContent = p.dynasty + ' · ' + p.author;
     els.chromeTitle.textContent = p.title;
+    // 按标点断句：每个短句（到逗号/句号/分号/问号/叹号为止）独占一行，标点保留在句末
+    function clausesOf(line) {
+      var parts = line.match(/[^，。！？；：、]+[，。！？；：、]?/g);
+      return parts && parts.length ? parts : (line ? [line] : []);
+    }
+    function renderLine(text) {
+      return '<p class="line">' + Array.prototype.map.call(text, function (ch) {
+        if (/[\u4e00-\u9fff]/.test(ch)) {
+          return '<span class="ch" data-ch="' + ch + '">' + ch + '</span>';
+        }
+        return '<span class="punct">' + ch + '</span>';
+      }).join('') + '</p>';
+    }
     els.body.innerHTML = p.stanzas.map(function (stanza) {
       return '<div class="stanza">' + stanza.map(function (line) {
-        return '<p class="line">' + Array.prototype.map.call(line, function (ch) {
-          if (/[\u4e00-\u9fff]/.test(ch)) {
-            return '<span class="ch" data-ch="' + ch + '">' + ch + '</span>';
-          }
-          return '<span class="punct">' + ch + '</span>';
-        }).join('') + '</p>';
+        return clausesOf(line).map(renderLine).join('');
       }).join('') + '</div>';
     }).join('');
+    adjustLongLines();
+
+    var notesHTML = panelLabel('notes', p);
+    if (p.notes && p.notes.length) {
+      notesHTML += p.notes.map(function (n) {
+        var term = String(n.t || '').trim();
+        var meaning = String(n.m || '').trim();
+        // 纯序号（如「(2)」「⑴」）不作为词条，避免无意义竖排
+        if (/^[（(]?\d+[）).]?$/.test(term) || /^[⑴⑵⑶⑷⑸⑹⑺⑻⑼⑽⑾⑿⒀⒁⒂⒃⒄⒅⒆⒇]$/.test(term)) term = '';
+        // 长词条单独成行，短词条保持左栏对齐
+        var stacked = term.length > 8 || !term;
+        return '<div class="note-row' + (stacked ? ' stacked' : '') + '">' +
+          (term ? '<span class="note-term">' + escapeHTML(term) + '</span>' : '') +
+          '<span class="note-text">' + escapeHTML(meaning) + '</span></div>';
+      }).join('');
+    } else {
+      notesHTML += '<div class="empty-note">此篇暂无注释，只保留原文。</div>';
+    }
+    var transHTML = panelLabel('trans', p) +
+      (p.translation ? '<p>' + escapeHTML(p.translation) + '</p>' : '<div class="empty-note">此篇暂无译文，只保留原文。</div>');
+    var apprHTML = panelLabel('appr', p) +
+      (p.appreciation ? '<p>' + escapeHTML(p.appreciation) + '</p>' : '<div class="empty-note">此篇暂无赏析，只保留原文。</div>');
+    innerOf('notes').innerHTML = notesHTML;
+    innerOf('trans').innerHTML = transHTML;
+    innerOf('appr').innerHTML = apprHTML;
+  }
+  function setPanel(kind, skipSave) {
+    if (MODULES.indexOf(kind) === -1) return;
+    if (!skipSave && state.panel && state.panel !== kind) saveScroll(state.panel);
+    state.panel = kind;
+    MODULES.forEach(function (m) {
+      var el = moduleEl(m);
+      if (el) el.classList.toggle('active', m === kind);
+    });
+    els.sheet.classList.toggle('with-panel', kind !== 'text');
+    restoreScroll(kind);
+    Array.prototype.forEach.call(els.sealBar.querySelectorAll('.seal'), function (b) {
+      if (b.getAttribute('data-panel') === 'audio') return;
+      b.classList.toggle('active', state.chrome && state.panel === b.getAttribute('data-panel'));
+    });
+    if (state.view === 'reader') replaceReaderState();
+  }
+  function updateNavButtons() {
+    if (!els.prev || !els.next) return;
+    els.prev.classList.toggle('dim', state.readerIndex <= 0);
+    els.next.classList.toggle('dim', state.readerIndex >= state.readerList.length - 1);
+  }
+  function setChrome(show) {
+    state.chrome = show;
+    els.chrome.classList.toggle('hidden', !show);
+    els.sealBar.classList.toggle('hidden', !show);
+    // 两侧翻页按钮与底部印章同显隐（CSS 中手机端始终 display:none）
+    [els.prev, els.next].forEach(function (b) { if (b) b.classList.toggle('hidden', !show); });
+    if (!show && state.panel !== 'text') setPanel('text');
+    Array.prototype.forEach.call(els.sealBar.querySelectorAll('.seal'), function (b) {
+      if (b.getAttribute('data-panel') === 'audio') return;
+      b.classList.toggle('active', show && state.panel === b.getAttribute('data-panel'));
+    });
+  }
+  function updateChromeButtons() {
+    if (!state.poem) return;
+    var f = isFav(state.poem.id);
+    els.fav.textContent = f ? '★' : '☆';
+    els.fav.classList.toggle('on', f);
+    var r = !!reviews[state.poem.id];
+    els.review.classList.toggle('on', r);
+    els.review.title = r ? '从复习计划移除' : '加入复习计划';
   }
   function openPoem(id, opts) {
     opts = opts || {};
-    var p = POEMS.filter(function (x) { return x.id === id; })[0];
+    var p = findPoem(id);
     if (!p) return;
+    if (state.poem && state.poem.id !== p.id) saveScroll(state.panel, state.poem.id);
     if (!opts.fromSwipe) {
-      state.readerList = state.list.slice(); // 进入时锁定当前筛选列表
+      state.librarySnapshot = {
+        tab: state.tab, query: state.query, limit: state.limit, scroll: els.library.scrollTop
+      };
+      state.readerList = state.list.slice();
       state.readerIndex = state.readerList.indexOf(p);
       if (state.readerIndex < 0) { state.readerList = [p]; state.readerIndex = 0; }
       state.panel = 'text';
@@ -229,95 +410,113 @@
     }
     state.poem = p;
     hideCharPop();
-    renderPoemContent(p);
-    setPanel(state.panel); // 滑动时保留当前面板状态
-    if (!opts.fromSwipe) setChrome(false);
-    else setChrome(state.chrome);
+    fillModules(p);
+    setPanel(state.panel, true);
+    setChrome(!!opts.fromSwipe && state.chrome);
     els.library.classList.add('hidden');
     els.reader.classList.remove('hidden');
-    if (!opts.fromSwipe) els.reader.scrollTop = 0;
     state.view = 'reader';
+    adjustLongLines(); // 阅读页显示后再测量真实宽度
     updateChromeButtons();
+    updateNavButtons();
+    if (!opts.fromSwipe && !opts.fromHistory) {
+      history.pushState({ sg: 'reader', id: p.id, panel: state.panel }, '', '#poem=' + encodeURIComponent(p.id));
+      state.canGoBack = true;
+    } else {
+      replaceReaderState();
+    }
   }
-  function swipePoem(dir) {
+
+  /* ---------- 平滑翻页（跟手拖拽 / 滚轮 / 键盘） ---------- */
+  function springBack(px) {
+    var layer = els.flip;
+    layer.classList.add('animating');
+    layer.style.transform = 'translate3d(0,0,0)';
+    layer.style.opacity = '1';
+    setTimeout(function () { layer.classList.remove('animating'); }, 300);
+  }
+  function doFlip(dir, startPx) {
+    if (state.flipping) return;
     var next = state.readerIndex + dir;
+    var layer = els.flip;
     if (next < 0 || next >= state.readerList.length) {
       showToast(dir > 0 ? '已是最后一首' : '已是第一首');
+      springBack(startPx || 0);
       return;
     }
-    openPoem(state.readerList[next].id, { fromSwipe: true });
+    state.flipping = true;
+    hideCharPop();
+    state.suppressClick = true;
+    setTimeout(function () { state.suppressClick = false; }, 380);
+    saveScroll(state.panel);
+    var w = layer.clientWidth || window.innerWidth;
+    layer.classList.remove('animating');
+    layer.style.transform = 'translate3d(' + (startPx || 0) + 'px,0,0)';
+    void layer.offsetWidth;
+    layer.classList.add('animating');
+    layer.style.transform = 'translate3d(' + (dir > 0 ? -w : w) + 'px,0,0)';
+    layer.style.opacity = '.18';
+    setTimeout(function () {
+      openPoem(state.readerList[next].id, { fromSwipe: true });
+      layer.classList.remove('animating');
+      layer.style.transform = 'translate3d(' + (dir > 0 ? w : -w) + 'px,0,0)';
+      void layer.offsetWidth;
+      layer.classList.add('animating');
+      layer.style.transform = 'translate3d(0,0,0)';
+      layer.style.opacity = '1';
+      setTimeout(function () {
+        state.flipping = false;
+        layer.classList.remove('animating');
+        layer.style.transform = 'translate3d(0,0,0)';
+        layer.style.opacity = '';
+      }, 300);
+    }, 290);
   }
-  function backToLibrary() {
+
+  /* ---------- 返回书架 / history ---------- */
+  function replaceReaderState() {
+    if (state.view !== 'reader' || !state.poem) return;
+    history.replaceState({ sg: 'reader', id: state.poem.id, panel: state.panel },
+      '', '#poem=' + encodeURIComponent(state.poem.id));
+  }
+  function restoreLibraryState() {
+    var s = state.librarySnapshot;
+    if (s) {
+      state.tab = s.tab; state.query = s.query; state.limit = s.limit;
+      els.search.value = s.query; els.clear.hidden = !s.query;
+      Array.prototype.forEach.call(els.tabs.querySelectorAll('.tab'), function (b) {
+        b.classList.toggle('active', b.getAttribute('data-tab') === s.tab);
+      });
+    }
+    renderList(false);
+    if (s) els.library.scrollTop = s.scroll;
+  }
+  function backToLibrary(fromPop) {
+    if (!fromPop && state.canGoBack) { history.back(); return; }
     state.chrome = false;
     state.view = 'library';
+    state.canGoBack = false;
     hideCharPop();
     els.reader.classList.add('hidden');
     els.library.classList.remove('hidden');
-    renderList(true);
+    els.flip.classList.remove('animating');
+    els.flip.style.transform = 'translate3d(0,0,0)';
+    els.flip.style.opacity = '';
+    restoreLibraryState();
+    history.replaceState({ sg: 'library' }, '', location.pathname + location.search);
   }
-  function setChrome(show) {
-    state.chrome = show;
-    els.chrome.classList.toggle('hidden', !show);
-    els.sealBar.classList.toggle('hidden', !show);
-    if (!show) setPanel('text');
-    Array.prototype.forEach.call(els.sealBar.querySelectorAll('.seal'), function (b) {
-      if (b.getAttribute('data-panel') === 'audio') return;
-      b.classList.toggle('active', show && state.panel === b.getAttribute('data-panel'));
-    });
-  }
-  function setPanel(kind) {
-    state.panel = kind;
-    els.panel.innerHTML = '';
-    var p = state.poem;
-    if (kind === 'text' || !p) {
-      els.panel.classList.add('hidden');
-      els.stage.classList.remove('with-panel');
-    } else {
-      if (kind === 'audio') {
-        showToast('音频功能暂未开放');
-        setPanel('text');
-        setChrome(state.chrome);
-        return;
+  window.addEventListener('popstate', function (e) {
+    if (state.view === 'reader') {
+      backToLibrary(true);
+    } else if (e.state && e.state.sg === 'reader' && e.state.id) {
+      var p = findPoem(e.state.id);
+      if (p) {
+        state.readerList = [p]; state.readerIndex = 0;
+        state.panel = e.state.panel || 'text';
+        openPoem(p.id, { fromHistory: true });
       }
-      els.stage.classList.add('with-panel');
-      els.panel.classList.remove('hidden');
-      var label = { notes: '注释', trans: '译文', appr: '赏析' }[kind];
-      var tag = p.ai ? '<span class="ai-tag">AI 辅助</span>' : '';
-      var html = '<div class="panel-label">' + label + tag + '</div>';
-      if (kind === 'notes') {
-        if (p.notes && p.notes.length) {
-          html += p.notes.map(function (n) {
-            return '<div class="note-row"><span class="note-term">' + escapeHTML(n.t) +
-              '</span><span class="note-text">' + escapeHTML(n.m) + '</span></div>';
-          }).join('');
-        } else {
-          html += '<div class="empty-note">此篇暂无注释，只保留原文。</div>';
-        }
-      } else if (kind === 'trans') {
-        html += p.translation ? '<p>' + escapeHTML(p.translation) + '</p>'
-          : '<div class="empty-note">此篇暂无译文，只保留原文。</div>';
-      } else if (kind === 'appr') {
-        html += p.appreciation ? '<p>' + escapeHTML(p.appreciation) + '</p>'
-          : '<div class="empty-note">此篇暂无赏析，只保留原文。</div>';
-      }
-      els.panel.innerHTML = html;
-      els.reader.scrollTop = 0;
     }
-    Array.prototype.forEach.call(els.sealBar.querySelectorAll('.seal'), function (b) {
-      if (b.getAttribute('data-panel') === 'audio') return;
-      b.classList.toggle('active', state.chrome && state.panel === b.getAttribute('data-panel'));
-    });
-  }
-  function updateChromeButtons() {
-    if (!state.poem) return;
-    var f = isFav(state.poem.id);
-    els.fav.textContent = f ? '★' : '☆';
-    els.fav.classList.toggle('on', f);
-    var r = !!reviews[state.poem.id];
-    els.review.textContent = r ? '复' : '复';
-    els.review.classList.toggle('on', r);
-    els.review.title = r ? '从复习计划移除' : '加入复习计划';
-  }
+  });
 
   /* ---------- 单字浮层 ---------- */
   function hideCharPop() {
@@ -401,13 +600,13 @@
 
   function onBlankTap(e) {
     if (state.suppressClick) { state.suppressClick = false; return; }
-    if (e && e.target && (e.target.closest('.ch') || e.target.closest('.panel'))) return;
+    if (e && e.target && e.target.closest('.ch')) return;
     if (!els.charPop.classList.contains('hidden')) { hideCharPop(); return; }
     setChrome(!state.chrome);
   }
   els.tapLayer.addEventListener('click', onBlankTap);
   els.stage.addEventListener('click', onBlankTap);
-  els.back.addEventListener('click', function (e) { e.stopPropagation(); backToLibrary(); });
+  els.back.addEventListener('click', function (e) { e.stopPropagation(); backToLibrary(false); });
   els.sealBar.addEventListener('click', function (e) {
     var btn = e.target.closest('.seal');
     if (!btn) return;
@@ -454,46 +653,67 @@
       if (!els.charPop.classList.contains('hidden')) hideCharPop();
       else if (state.view === 'reader' && state.chrome) setChrome(false);
     } else if (state.view === 'reader') {
-      if (e.key === 'ArrowLeft') swipePoem(-1);
-      else if (e.key === 'ArrowRight') swipePoem(1);
+      if (e.key === 'ArrowLeft') doFlip(-1, 0);
+      else if (e.key === 'ArrowRight') doFlip(1, 0);
     }
   });
 
-  /* ---------- 滑动切诗（手势冲突处理） ---------- */
-  var touch = null;
-  var SWIPE_MIN = 90; // 阈值设大，避免误触
+  /* ---------- 跟手拖拽翻页 ---------- */
+  var drag = null;
   function onTouchStart(e) {
     if (state.view !== 'reader' || e.touches.length !== 1) return;
+    if (e.target.closest('.seal-bar') || e.target.closest('.chrome')) return;
     var t = e.touches[0];
-    touch = { x: t.clientX, y: t.clientY, fired: false, t: Date.now() };
+    drag = { x: t.clientX, y: t.clientY, t: Date.now(), active: false, dx: 0 };
   }
   function onTouchMove(e) {
-    if (!touch || touch.fired || e.touches.length !== 1) return;
-    var dx = e.touches[0].clientX - touch.x;
-    var dy = e.touches[0].clientY - touch.y;
-    if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-      touch.fired = true;
+    if (!drag || e.touches.length !== 1 || state.flipping) return;
+    var dx = e.touches[0].clientX - drag.x;
+    var dy = e.touches[0].clientY - drag.y;
+    if (!drag.active) {
+      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) drag.active = true;
+      else return;
     }
+    if (e.cancelable) e.preventDefault();
+    drag.dx = dx;
+    els.flip.classList.remove('animating');
+    els.flip.style.transform = 'translate3d(' + dx + 'px,0,0)';
+    var w = els.flip.clientWidth || window.innerWidth;
+    els.flip.style.opacity = String(Math.max(.35, 1 - Math.abs(dx) / w * .55));
   }
   function onTouchEnd(e) {
-    if (!touch) return;
-    var t = touch; touch = null;
-    if (!t.fired) return;
+    if (!drag) return;
+    var d = drag; drag = null;
+    if (!d.active) return;
     var ct = (e.changedTouches && e.changedTouches[0]) || {};
-    var dx = (ct.clientX || t.x) - t.x;
-    var dy = (ct.clientY || t.y) - t.y;
-    if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy) * 1.2) return;
-    if (e.cancelable) e.preventDefault();
-    state.suppressClick = true;
-    setTimeout(function () { state.suppressClick = false; }, 380);
-    hideCharPop();
-    swipePoem(dx < 0 ? 1 : -1); // 左滑下一首，右滑上一首
+    var dx = (typeof ct.clientX === 'number' ? ct.clientX : d.x + d.dx) - d.x;
+    var dt = Math.max(1, Date.now() - d.t);
+    var speed = Math.abs(dx) / dt; // px/ms
+    var w = els.flip.clientWidth || window.innerWidth;
+    if (Math.abs(dx) > w * .22 || (Math.abs(dx) > 45 && speed > .38)) {
+      doFlip(dx < 0 ? 1 : -1, dx);
+    } else {
+      springBack(dx);
+    }
   }
-  els.reader.addEventListener('touchstart', onTouchStart, { passive: true });
-  els.reader.addEventListener('touchmove', onTouchMove, { passive: true });
-  els.reader.addEventListener('touchend', onTouchEnd, { passive: false });
+  els.stage.addEventListener('touchstart', onTouchStart, { passive: true });
+  els.stage.addEventListener('touchmove', onTouchMove, { passive: false });
+  els.stage.addEventListener('touchend', onTouchEnd, { passive: false });
+  els.stage.addEventListener('touchcancel', function () { if (drag && drag.active) springBack(drag.dx); drag = null; }, { passive: true });
+
+  /* ---------- 电脑端两侧按钮翻页（滚轮已恢复为正常上下滚动） ---------- */
+  if (els.prev) els.prev.addEventListener('click', function (e) {
+    e.stopPropagation(); doFlip(-1, 0);
+  });
+  if (els.next) els.next.addEventListener('click', function (e) {
+    e.stopPropagation(); doFlip(1, 0);
+  });
 
   /* ---------- 启动 ---------- */
+  history.replaceState({ sg: 'library' }, '', location.pathname + location.search);
+  var hashMatch = /^#poem=(.+)$/.exec(location.hash || '');
+  if (hashMatch) state.pendingDeepLink = hashMatch[1];
   renderList();
+  tryDeepLink();
   setTimeout(loadNextChunk, 120);
 })();

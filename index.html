@@ -33,7 +33,7 @@
   </div>
 </section>
 
-<!-- 沉浸阅读 -->
+<!-- 沉浸阅读：四个模块互斥显示，各自独立滚动 -->
 <section id="reader" class="view hidden">
   <div id="tapLayer" class="tap-layer"></div>
 
@@ -46,13 +46,29 @@
     </span>
   </div>
 
+  <!-- 电脑端两侧翻页按钮（手机端隐藏，由 setChrome 与印章一起显隐） -->
+  <button id="prevBtn" class="page-nav prev hidden" title="上一篇" aria-label="上一篇">‹</button>
+  <button id="nextBtn" class="page-nav next hidden" title="下一篇" aria-label="下一篇">›</button>
+
   <div id="readerStage" class="reader-stage">
-    <article id="poemSheet" class="poem-sheet">
-      <h1 id="poemTitle" class="poem-title"></h1>
-      <div id="poemAuthor" class="poem-author"></div>
-      <div id="poemBody" class="poem-body"></div>
-      <div id="panel" class="panel hidden"></div>
-    </article>
+    <div id="flipLayer" class="flip-layer">
+      <article id="poemSheet" class="poem-sheet">
+        <div class="module-pages">
+          <section class="module-page active" data-module="text" id="moduleText">
+            <div class="module-inner">
+              <header class="poem-head">
+                <h1 id="poemTitle" class="poem-title"></h1>
+                <div id="poemAuthor" class="poem-author"></div>
+              </header>
+              <div id="poemBody" class="poem-body"></div>
+            </div>
+          </section>
+          <section class="module-page" data-module="notes" id="moduleNotes"><div class="module-inner"></div></section>
+          <section class="module-page" data-module="trans" id="moduleTrans"><div class="module-inner"></div></section>
+          <section class="module-page" data-module="appr" id="moduleAppr"><div class="module-inner"></div></section>
+        </div>
+      </article>
+    </div>
   </div>
 
   <div id="sealBar" class="seal-bar hidden">
@@ -77,6 +93,10 @@
 <div id="toast" class="toast hidden"></div>
 
 <script src="data-poems.js"></script>
+<script src="data-poems-luyou.js"></script>
+<script src="data-poems-modern-classical.js"></script>
+<script src="data-poems-mao-extra.js"></script>
+<script src="data-poems-sushi-shi.js"></script>
 <script src="data-chars.js"></script>
 <script src="app.js"></script>
 <!-- data-poems-all-N.js 由 app.js 在启动后渐进加载，避免手机首屏卡顿 -->
